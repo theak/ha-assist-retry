@@ -6,3 +6,11 @@ simulate_failure:
         number:
           min: 0
           max: 10
+use_wrapped_agent:
+  fields:
+    entity_id:
+      selector:
+        entity:
+          integration: assist_retry
+          domain: conversation
+          multiple: true

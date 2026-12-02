@@ -17,7 +17,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register the service that makes the next attempts fail, for testing the retry."""
+    """Register the actions: one makes the next attempts fail (to test), one ends a switch to the fallbacks."""
     hass.data[DOMAIN] = {"simulated_failures": 0}
 
     async def simulate_failure(call: ServiceCall) -> None:
@@ -28,6 +28,20 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         "simulate_failure",
         simulate_failure,
         schema=vol.Schema({vol.Optional("count", default=1): vol.All(int, vol.Range(min=0, max=10))}),
+    )
+
+    async def use_wrapped_agent(call: ServiceCall) -> None:
+        """Go back to the wrapped agent now, instead of waiting out a switch to the fallbacks."""
+        wanted = call.data.get("entity_id")
+        for agent in hass.data[DOMAIN].get("agents", set()):
+            if not wanted or agent.entity_id in wanted:
+                agent.use_wrapped_agent()
+
+    hass.services.async_register(
+        DOMAIN,
+        "use_wrapped_agent",
+        use_wrapped_agent,
+        schema=vol.Schema({vol.Optional("entity_id"): cv.entity_ids}),
     )
     return True
 

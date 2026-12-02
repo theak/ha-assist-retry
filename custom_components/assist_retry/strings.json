@@ -2,10 +2,20 @@
   "config": {
     "step": {
       "user": {
-        "description": "Adds a conversation agent that passes each request to another agent, and retries it when that agent fails before saying anything. Choose the new agent in your voice assistant in place of the original.",
+        "description": "Adds a conversation agent that passes each request to another agent, retries it when that agent fails before saying anything, and can hand the request to fallback agents. Choose the new agent in your voice assistant in place of the original.",
         "data": {
           "agent": "Agent to wrap",
-          "retries": "Retries"
+          "retries": "Retries",
+          "fallback_agents": "Fallback agents",
+          "switch_after": "Switch after failed requests in a row",
+          "switch_hours": "Switch for"
+        },
+        "data_description": {
+          "agent": "Every request goes to this agent first.",
+          "retries": "How many more times to ask it when it fails before saying anything.",
+          "fallback_agents": "Optional. If the agent still fails, the request goes to each of these in order, once each.",
+          "switch_after": "After the agent fails this many requests in a row, start with the fallbacks instead.",
+          "switch_hours": "How long to start with the fallbacks before trying the agent first again. 0 turns switching off."
         }
       }
     },
@@ -18,7 +28,17 @@
       "init": {
         "data": {
           "agent": "Agent to wrap",
-          "retries": "Retries"
+          "retries": "Retries",
+          "fallback_agents": "Fallback agents",
+          "switch_after": "Switch after failed requests in a row",
+          "switch_hours": "Switch for"
+        },
+        "data_description": {
+          "agent": "Every request goes to this agent first.",
+          "retries": "How many more times to ask it when it fails before saying anything.",
+          "fallback_agents": "Optional. If the agent still fails, the request goes to each of these in order, once each.",
+          "switch_after": "After the agent fails this many requests in a row, start with the fallbacks instead.",
+          "switch_hours": "How long to start with the fallbacks before trying the agent first again. 0 turns switching off."
         }
       }
     }
@@ -31,6 +51,16 @@
         "count": {
           "name": "Count",
           "description": "How many attempts in a row should fail."
+        }
+      }
+    },
+    "use_wrapped_agent": {
+      "name": "Use wrapped agent",
+      "description": "Ends a switch to the fallback agents now, so requests go to the wrapped agent first again.",
+      "fields": {
+        "entity_id": {
+          "name": "Agents",
+          "description": "The Assist Retry agents to reset. Leave empty for all."
         }
       }
     }

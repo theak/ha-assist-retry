@@ -28,6 +28,27 @@ To install by hand instead, copy `custom_components/assist_retry` into your
 
 To change the agent or the number of retries later, use **Configure** on the integration.
 
+## Fallback agents
+
+Retrying the same agent doesn't help when its provider is out of quota for a while. Under
+**Configure** you can also pick **fallback agents**: when the wrapped agent still fails after its
+retries, the request goes to each fallback in order, one attempt each, in the same conversation.
+
+To stop wasting attempts on an agent that keeps failing, set **Switch after** (failed requests in a
+row) and **Switch for** (hours, 0 = off). Once the wrapped agent has failed that many requests in a
+row, requests start with the fallbacks for that long, and the wrapped agent becomes the last resort.
+The agent's attributes show `failures_in_a_row` and `switched_until`, the switch fires an
+`assist_retry_switched` event, and the `assist_retry.use_wrapped_agent` action ends a switch early:
+
+```yaml
+action: assist_retry.use_wrapped_agent
+target:
+  entity_id: conversation.gemini_with_retry
+```
+
+The `assist_retry_retried` event also says which agent answered (`answered_by`). To test the
+fallback, run `assist_retry.simulate_failure` with `count` one higher than your retries.
+
 ## Testing it
 
 The `assist_retry.simulate_failure` action makes the next attempts fail without calling the

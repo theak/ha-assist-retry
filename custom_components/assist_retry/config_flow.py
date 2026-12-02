@@ -1,4 +1,4 @@
-"""Config flow for Assist Retry: pick the agent to wrap and how many times to retry it."""
+"""Config flow for Assist Retry: pick the agent to wrap, how many times to retry it, and fallbacks."""
 
 from __future__ import annotations
 
@@ -10,20 +10,57 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResu
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 
-from .const import CONF_AGENT, CONF_RETRIES, DEFAULT_RETRIES, DOMAIN
+from .const import (
+    CONF_AGENT,
+    CONF_FALLBACK_AGENTS,
+    CONF_RETRIES,
+    CONF_SWITCH_AFTER,
+    CONF_SWITCH_HOURS,
+    DEFAULT_RETRIES,
+    DEFAULT_SWITCH_AFTER,
+    DEFAULT_SWITCH_HOURS,
+    DOMAIN,
+)
 
 
-def _schema(agent: str | None = None, retries: int = DEFAULT_RETRIES) -> vol.Schema:
+def _schema(current: dict[str, Any] | None = None) -> vol.Schema:
+    current = current or {}
     return vol.Schema(
         {
-            vol.Required(CONF_AGENT, default=agent or vol.UNDEFINED): selector.EntitySelector(
+            vol.Required(CONF_AGENT, default=current.get(CONF_AGENT) or vol.UNDEFINED): selector.EntitySelector(
                 selector.EntitySelectorConfig(domain="conversation")
             ),
-            vol.Required(CONF_RETRIES, default=retries): selector.NumberSelector(
+            vol.Required(CONF_RETRIES, default=current.get(CONF_RETRIES, DEFAULT_RETRIES)): selector.NumberSelector(
                 selector.NumberSelectorConfig(min=1, max=3, step=1, mode=selector.NumberSelectorMode.BOX)
+            ),
+            vol.Optional(CONF_FALLBACK_AGENTS, default=current.get(CONF_FALLBACK_AGENTS, [])): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="conversation", multiple=True)
+            ),
+            vol.Required(
+                CONF_SWITCH_AFTER, default=current.get(CONF_SWITCH_AFTER, DEFAULT_SWITCH_AFTER)
+            ): selector.NumberSelector(
+                selector.NumberSelectorConfig(min=1, max=10, step=1, mode=selector.NumberSelectorMode.BOX)
+            ),
+            vol.Required(
+                CONF_SWITCH_HOURS, default=current.get(CONF_SWITCH_HOURS, DEFAULT_SWITCH_HOURS)
+            ): selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=0, max=72, step=0.5, unit_of_measurement="h", mode=selector.NumberSelectorMode.BOX
+                )
             ),
         }
     )
+
+
+def _data(user_input: dict[str, Any]) -> dict[str, Any]:
+    agent = user_input[CONF_AGENT]
+    return {
+        CONF_AGENT: agent,
+        CONF_RETRIES: int(user_input[CONF_RETRIES]),
+        CONF_FALLBACK_AGENTS: [a for a in user_input.get(CONF_FALLBACK_AGENTS, []) if a != agent],
+        CONF_SWITCH_AFTER: int(user_input.get(CONF_SWITCH_AFTER, DEFAULT_SWITCH_AFTER)),
+        CONF_SWITCH_HOURS: float(user_input.get(CONF_SWITCH_HOURS, DEFAULT_SWITCH_HOURS)),
+    }
 
 
 def _title(hass, agent: str) -> str:
@@ -39,7 +76,7 @@ class AssistRetryConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
-            data = {CONF_AGENT: user_input[CONF_AGENT], CONF_RETRIES: int(user_input[CONF_RETRIES])}
+            data = _data(user_input)
             await self.async_set_unique_id(data[CONF_AGENT])
             self._abort_if_unique_id_configured()
             return self.async_create_entry(title=_title(self.hass, data[CONF_AGENT]), data=data)
@@ -56,10 +93,6 @@ class AssistRetryOptionsFlow(OptionsFlowWithReload):
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
-            return self.async_create_entry(
-                data={CONF_AGENT: user_input[CONF_AGENT], CONF_RETRIES: int(user_input[CONF_RETRIES])}
-            )
+            return self.async_create_entry(data=_data(user_input))
         current = {**self.config_entry.data, **self.config_entry.options}
-        return self.async_show_form(
-            step_id="init", data_schema=_schema(current[CONF_AGENT], current.get(CONF_RETRIES, DEFAULT_RETRIES))
-        )
+        return self.async_show_form(step_id="init", data_schema=_schema(current))
